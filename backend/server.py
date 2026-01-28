@@ -603,12 +603,20 @@ async def get_organization_hierarchy(
 # (Keep all the existing time entry, project, dashboard, analytics code from before)
 
 # Import additional routes
-from server_routes import add_project_routes, add_time_entry_routes, add_dashboard_routes
+from server_routes import (
+    add_project_routes, 
+    add_time_entry_routes, 
+    add_dashboard_routes,
+    add_planning_routes,
+    add_presence_routes
+)
 
 # Add all routes to the API router
 add_project_routes(api_router, db, get_current_user)
 add_time_entry_routes(api_router, db, get_current_user)
 add_dashboard_routes(api_router, db, get_current_user)
+add_planning_routes(api_router, db, get_current_user)
+add_presence_routes(api_router, db, get_current_user)
 
 # Include router and setup middleware
 app.include_router(api_router)
