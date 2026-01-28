@@ -664,10 +664,10 @@ export default function TimeEntryPageEnhanced() {
                           {weekDates.map(date => {
                             const dateStr = date.toISOString().split('T')[0];
                             const hours = entry.hours[dateStr] || '';
-                            const status = entry.statuses?.[dateStr] || 'draft';
+                            const status = entry.statuses?.[dateStr];
                             const lastEditedBy = entry.lastEditedBy?.[dateStr];
                             const config = getStatusConfig(status, lastEditedBy);
-                            const isLocked = config.locked;
+                            const isLocked = config.locked === true; // Explicitly check for true
 
                             return (
                               <td key={date.toISOString()} className="border p-1">
