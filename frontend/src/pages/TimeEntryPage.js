@@ -335,16 +335,40 @@ export default function TimeEntryPageEnhanced() {
   };
 
   const handleSave = async (entry, dateStr) => {
-    if (!entry.hours[dateStr] || entry.hours[dateStr] === '0') {
+    // Validate hours
+    if (!entry.hours[dateStr] || entry.hours[dateStr] === '0' || parseFloat(entry.hours[dateStr]) <= 0) {
       toast.error('Veuillez saisir un nombre d\'heures valide');
       return;
     }
 
-    // Check if locked (validated)
+    // Validate required fields for new entries
+    if (entry.isNew) {
+      if (!entry.project_id) {
+        toast.error('Veuillez sélectionner un projet');
+        return;
+      }
+      if (!entry.discipline) {
+        toast.error('Veuillez sélectionner une discipline');
+        return;
+      }
+      if (!entry.activity) {
+        toast.error('Veuillez sélectionner une activité');
+        return;
+      }
+      if (!entry.service_type) {
+        toast.error('Veuillez sélectionner une prestation');
+        return;
+      }
+    }
+
+    // Check if locked (validated or admin-modified)
     const status = entry.statuses?.[dateStr];
     const config = getStatusConfig(status, entry.lastEditedBy?.[dateStr]);
     if (config.locked) {
-      toast.error('Cette saisie est validée et ne peut plus être modifiée');
+      const lockReason = entry.lastEditedBy?.[dateStr] 
+        ? 'Cette saisie a été modifiée par un admin et ne peut plus être modifiée'
+        : 'Cette saisie est validée et ne peut plus être modifiée';
+      toast.error(lockReason);
       return;
     }
 
@@ -369,6 +393,7 @@ export default function TimeEntryPageEnhanced() {
         const index = timeEntries.indexOf(entry);
         newEntries[index].entryIds[dateStr] = response.data.id;
         newEntries[index].statuses[dateStr] = 'draft';
+        newEntries[index].isNew = false; // Mark as saved
         setTimeEntries(newEntries);
         toast.success('Saisie enregistrée');
       }
@@ -376,7 +401,8 @@ export default function TimeEntryPageEnhanced() {
       fetchData();
     } catch (error) {
       console.error('Failed to save entry', error);
-      toast.error('Erreur lors de la sauvegarde');
+      const errorMessage = error.response?.data?.detail || 'Erreur lors de la sauvegarde';
+      toast.error(errorMessage);
     }
   };
 
