@@ -90,6 +90,15 @@ function App() {
           />
           
           <Route
+            path="/planning"
+            element={
+              <ProtectedRoute requiredRoles={['super_admin', 'admin', 'manager']}>
+                <PlanningPage />
+              </ProtectedRoute>
+            }
+          />
+          
+          <Route
             path="/organization"
             element={
               <ProtectedRoute>
