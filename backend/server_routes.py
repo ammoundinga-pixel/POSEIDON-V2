@@ -400,22 +400,85 @@ def add_dashboard_routes(api_router, db, get_current_user):
         return {'team_size': len(team_members), 'pending_validation': 0, 'user_workload': {}}
 
     @api_router.get('/dashboard/global')
-    async def get_global_dashboard(current_user: dict = Depends(get_current_user)):
+    async def get_global_dashboard(
+        current_user: dict = Depends(get_current_user),
+        discipline: Optional[str] = None,
+        activity: Optional[str] = None,
+        service_type: Optional[str] = None,
+        project_id: Optional[str] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None
+    ):
         if current_user['role'] not in ['super_admin', 'admin']:
             raise HTTPException(403, 'Not enough permissions')
+        
+        # Build query with filters
+        query = {}
         today = datetime.now(timezone.utc)
-        month_start = today.replace(day=1)
-        all_entries = await db.time_entries.find({'date': {'$gte': month_start.isoformat()}}, {'_id': 0}).to_list(100000)
+        
+        if not start_date:
+            month_start = today.replace(day=1)
+            query['date'] = {'$gte': month_start.isoformat()}
+        else:
+            query['date'] = {'$gte': start_date}
+            if end_date:
+                query['date']['$lte'] = end_date
+        
+        if discipline:
+            query['discipline'] = discipline
+        if activity:
+            query['activity'] = activity
+        if service_type:
+            query['service_type'] = service_type
+        if project_id:
+            query['project_id'] = project_id
+        
+        query['status'] = {'$ne': 'rejected'}
+        
+        all_entries = await db.time_entries.find(query, {'_id': 0}).to_list(100000)
+        
         project_hours = {}
         service_hours = {}
+        discipline_hours = {}
+        activity_hours = {}
+        
         for e in all_entries:
-            if e['status'] != 'rejected':
-                project_hours[e['project_id']] = project_hours.get(e['project_id'], 0) + e['hours']
-                service_hours[e['service_type']] = service_hours.get(e['service_type'], 0) + e['hours']
+            project_hours[e['project_id']] = project_hours.get(e['project_id'], 0) + e['hours']
+            service_hours[e['service_type']] = service_hours.get(e['service_type'], 0) + e['hours']
+            discipline_hours[e['discipline']] = discipline_hours.get(e['discipline'], 0) + e['hours']
+            activity_hours[e['activity']] = activity_hours.get(e['activity'], 0) + e['hours']
+        
         active_projects = await db.projects.count_documents({'status': 'active'})
         active_users = await db.users.count_documents({'is_active': True})
-        return {'total_hours': sum(project_hours.values()), 'active_projects': active_projects,
-                'active_users': active_users, 'project_hours': project_hours, 'service_hours': service_hours}
+        
+        # Get project names
+        projects = await db.projects.find({}, {'_id': 0}).to_list(1000)
+        project_map = {p['id']: p['name'] for p in projects}
+        
+        project_details = [
+            {
+                'project_id': pid,
+                'project_name': project_map.get(pid, 'Unknown'),
+                'hours': hours
+            }
+            for pid, hours in project_hours.items()
+        ]
+        
+        return {
+            'total_hours': sum(project_hours.values()),
+            'active_projects': active_projects,
+            'active_users': active_users,
+            'project_hours': project_details,
+            'service_hours': service_hours,
+            'discipline_hours': discipline_hours,
+            'activity_hours': activity_hours,
+            'filters_applied': {
+                'discipline': discipline,
+                'activity': activity,
+                'service_type': service_type,
+                'project_id': project_id
+            }
+        }
 
     @api_router.get('/analytics/project-hours')
     async def get_project_hours_analytics(start_date: Optional[str] = None, end_date: Optional[str] = None,
