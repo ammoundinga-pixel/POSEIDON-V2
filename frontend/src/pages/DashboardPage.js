@@ -152,11 +152,17 @@ export default function DashboardPage() {
                 <CardContent>
                   <ResponsiveContainer width="100%" height={300}>
                     <BarChart
-                      data={Object.entries(dashboard.project_hours).map(([projectId, hours]) => ({
-                        name: projects[projectId]?.name || 'Projet inconnu',
-                        fullName: projects[projectId]?.name || projectId,
-                        heures: hours
-                      }))}
+                      data={Array.isArray(dashboard.project_hours) 
+                        ? dashboard.project_hours.map(item => ({
+                            name: item.project_name || 'Projet inconnu',
+                            fullName: item.project_name || item.project_id,
+                            heures: item.hours
+                          }))
+                        : Object.entries(dashboard.project_hours).map(([projectId, hours]) => ({
+                            name: projects[projectId]?.name || 'Projet inconnu',
+                            fullName: projects[projectId]?.name || projectId,
+                            heures: hours
+                          }))}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis 
