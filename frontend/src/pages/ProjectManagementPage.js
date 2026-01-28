@@ -399,37 +399,64 @@ export default function ProjectManagementPage() {
                           </p>
                         )}
 
-                        <div className="flex gap-2 mt-4 pt-4 border-t">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleEdit(project)}
-                            className="flex-1"
-                            data-testid={`edit-project-${project.code}`}
-                          >
-                            <Edit className="mr-2 h-3 w-3" />
-                            Modifier
-                          </Button>
+                        <div className="flex gap-2 mt-4 pt-4 border-t justify-between items-center">
+                          <div className="text-xs text-muted-foreground">
+                            {project.budget_hours && `Budget: ${project.budget_hours}h`}
+                          </div>
                           
-                          {project.status !== 'archived' && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleArchive(project)}
-                              data-testid={`archive-project-${project.code}`}
-                            >
-                              <Archive className="h-3 w-3" />
-                            </Button>
-                          )}
-                          
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            onClick={() => handleDeleteClick(project)}
-                            data-testid={`delete-project-${project.code}`}
-                          >
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button variant="outline" size="sm" data-testid={`project-menu-${project.code}`}>
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end">
+                              <DropdownMenuItem onClick={() => handleEdit(project)}>
+                                <Edit className="mr-2 h-4 w-4" />
+                                Modifier
+                              </DropdownMenuItem>
+                              
+                              <DropdownMenuSeparator />
+                              
+                              {project.status === 'active' && (
+                                <DropdownMenuItem onClick={() => handleStatusChange(project, 'paused')}>
+                                  <Pause className="mr-2 h-4 w-4" />
+                                  Mettre en pause
+                                </DropdownMenuItem>
+                              )}
+                              
+                              {project.status === 'paused' && (
+                                <DropdownMenuItem onClick={() => handleStatusChange(project, 'active')}>
+                                  <Play className="mr-2 h-4 w-4" />
+                                  Réactiver
+                                </DropdownMenuItem>
+                              )}
+                              
+                              {project.status === 'active' && (
+                                <DropdownMenuItem onClick={() => handleStatusChange(project, 'completed')}>
+                                  <CheckCircle2 className="mr-2 h-4 w-4" />
+                                  Terminer
+                                </DropdownMenuItem>
+                              )}
+                              
+                              {project.status !== 'archived' && (
+                                <DropdownMenuItem onClick={() => handleArchive(project)}>
+                                  <Archive className="mr-2 h-4 w-4" />
+                                  Archiver
+                                </DropdownMenuItem>
+                              )}
+                              
+                              <DropdownMenuSeparator />
+                              
+                              <DropdownMenuItem 
+                                onClick={() => handleDeleteClick(project)}
+                                className="text-red-600 focus:text-red-600"
+                              >
+                                <Trash2 className="mr-2 h-4 w-4" />
+                                Supprimer
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
                         </div>
                       </div>
                     </CardContent>
