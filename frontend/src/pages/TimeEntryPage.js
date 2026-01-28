@@ -29,6 +29,21 @@ import {
 import { DISCIPLINES, ACTIVITIES, SERVICE_TYPES, formatDate } from '../lib/utils';
 
 const getStatusConfig = (status, lastEditedBy = null) => {
+  // Business rule: Entry is locked ONLY if validated OR if admin modified it
+  const isAdminModified = lastEditedBy !== null && lastEditedBy !== undefined;
+  
+  // If modified by admin, always show "Modifiée par Admin" status
+  if (isAdminModified) {
+    return {
+      icon: Edit3,
+      label: 'Modifiée par Admin',
+      color: 'text-orange-600',
+      bgColor: 'bg-orange-100',
+      variant: 'secondary',
+      locked: true  // User cannot edit after admin modification
+    };
+  }
+  
   const configs = {
     draft: {
       icon: Clock,
@@ -36,7 +51,7 @@ const getStatusConfig = (status, lastEditedBy = null) => {
       color: 'text-gray-500',
       bgColor: 'bg-gray-100',
       variant: 'secondary',
-      locked: false
+      locked: false  // Editable
     },
     submitted: {
       icon: AlertCircle,
@@ -44,7 +59,7 @@ const getStatusConfig = (status, lastEditedBy = null) => {
       color: 'text-yellow-600',
       bgColor: 'bg-yellow-100',
       variant: 'default',
-      locked: false
+      locked: false  // Editable - user can modify before validation
     },
     validated: {
       icon: CheckCircle2,
@@ -52,7 +67,7 @@ const getStatusConfig = (status, lastEditedBy = null) => {
       color: 'text-green-600',
       bgColor: 'bg-green-100',
       variant: 'outline',
-      locked: true
+      locked: true  // Locked after admin validation
     },
     rejected: {
       icon: XCircle,
@@ -60,23 +75,11 @@ const getStatusConfig = (status, lastEditedBy = null) => {
       color: 'text-red-600',
       bgColor: 'bg-red-100',
       variant: 'destructive',
-      locked: false
+      locked: false  // Editable - user can correct and resubmit
     }
   };
   
-  // Si modifié par admin, toujours verrouillé
-  if (lastEditedBy && (status === 'validated' || status === 'submitted')) {
-    return {
-      icon: Edit3,
-      label: 'Modifiée par Admin',
-      color: 'text-orange-600',
-      bgColor: 'bg-orange-100',
-      variant: 'secondary',
-      locked: true
-    };
-  }
-  
-  // Par défaut: draft et non verrouillé
+  // Default: editable (no entry yet or unknown status)
   return configs[status] || {
     icon: Clock,
     label: 'Brouillon',
