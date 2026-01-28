@@ -10,8 +10,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '../components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { Plus, Edit, Trash2, Archive, Briefcase, Calendar, Search, Users, AlertTriangle } from 'lucide-react';
+import { Plus, Edit, Trash2, Archive, Briefcase, Calendar, Search, Users, AlertTriangle, MoreHorizontal, Pause, Play, CheckCircle2 } from 'lucide-react';
 import { DISCIPLINES, formatDate } from '../lib/utils';
 
 export default function ProjectManagementPage() {
