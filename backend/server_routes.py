@@ -27,8 +27,10 @@ def add_project_routes(api_router, db, get_current_user):
             project['start_date'] = project['start_date'].isoformat()
         if 'end_date' in project and project['end_date'] and isinstance(project['end_date'], datetime):
             project['end_date'] = project['end_date'].isoformat()
+        
+        # Insert and return without MongoDB _id
         await db.projects.insert_one(project)
-        return project
+        return {k: v for k, v in project.items() if k != '_id'}
 
     @api_router.put('/projects/{project_id}')
     async def update_project(project_id: str, project_data: dict, current_user: dict = Depends(get_current_user)):
