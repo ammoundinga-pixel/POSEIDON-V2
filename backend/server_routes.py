@@ -354,9 +354,15 @@ def add_time_entry_routes(api_router, db, get_current_user):
         return {'message': 'Entry deleted successfully'}
 
     @api_router.post('/time-entries/submit')
-    async def submit_time_entries(entry_ids: List[str], current_user: dict = Depends(get_current_user)):
+    async def submit_time_entries(data: dict = Body(...), current_user: dict = Depends(get_current_user)):
+        # Accept both formats: {"entry_ids": [...]} or direct list
+        if isinstance(data, dict):
+            entry_ids = data.get('entry_ids', [])
+        else:
+            entry_ids = data
+        
         result = await db.time_entries.update_many(
-            {'id': {'$in': entry_ids}, 'user_id': current_user['id'], 'status': 'draft'},
+            {'id': {'$in': entry_ids}, 'user_id': current_user['id'], 'status': {'$in': ['draft', 'rejected']}},
             {'$set': {'status': 'submitted', 'submitted_at': datetime.now(timezone.utc).isoformat(),
                      'updated_at': datetime.now(timezone.utc).isoformat()}}
         )
