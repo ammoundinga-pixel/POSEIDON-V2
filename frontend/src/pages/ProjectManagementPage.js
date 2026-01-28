@@ -175,6 +175,17 @@ export default function ProjectManagementPage() {
     }
   };
 
+  const handleStatusChange = async (project, newStatus) => {
+    try {
+      await axios.put(`/projects/${project.id}`, { ...project, status: newStatus });
+      toast.success(`Projet ${newStatus === 'paused' ? 'mis en pause' : newStatus === 'active' ? 'réactivé' : 'modifié'}`);
+      fetchProjects();
+    } catch (error) {
+      console.error('Failed to update project status', error);
+      toast.error('Erreur lors de la mise à jour');
+    }
+  };
+
   const handleForceDelete = async (project) => {
     try {
       await axios.delete(`/projects/${project.id}?force=true`);
