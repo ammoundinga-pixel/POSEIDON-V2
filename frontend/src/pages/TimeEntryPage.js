@@ -577,6 +577,10 @@ export default function TimeEntryPageEnhanced() {
                                 onValueChange={(val) => {
                                   const newEntries = [...timeEntries];
                                   newEntries[index].project_id = val;
+                                  // Reset dependent fields when project changes
+                                  newEntries[index].discipline = '';
+                                  newEntries[index].activity = '';
+                                  newEntries[index].service_type = '';
                                   setTimeEntries(newEntries);
                                 }}
                               >
@@ -600,15 +604,19 @@ export default function TimeEntryPageEnhanced() {
                                 onValueChange={(val) => {
                                   const newEntries = [...timeEntries];
                                   newEntries[index].discipline = val;
+                                  // Reset dependent fields when discipline changes
+                                  newEntries[index].activity = '';
+                                  newEntries[index].service_type = '';
                                   setTimeEntries(newEntries);
                                 }}
+                                disabled={!entry.project_id}
                               >
                                 <SelectTrigger className="h-8">
-                                  <SelectValue placeholder="Discipline" />
+                                  <SelectValue placeholder={entry.project_id ? "Discipline" : "Choisir projet d'abord"} />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {DISCIPLINES.map(d => (
-                                    <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>
+                                  {getProjectDisciplines(entry.project_id).map(d => (
+                                    <SelectItem key={d} value={d}>{d}</SelectItem>
                                   ))}
                                 </SelectContent>
                               </Select>
@@ -623,11 +631,14 @@ export default function TimeEntryPageEnhanced() {
                                 onValueChange={(val) => {
                                   const newEntries = [...timeEntries];
                                   newEntries[index].activity = val;
+                                  // Reset service_type when activity changes
+                                  newEntries[index].service_type = '';
                                   setTimeEntries(newEntries);
                                 }}
+                                disabled={!entry.discipline}
                               >
                                 <SelectTrigger className="h-8">
-                                  <SelectValue placeholder="Activité" />
+                                  <SelectValue placeholder={entry.discipline ? "Activité" : "Choisir discipline d'abord"} />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {ACTIVITIES.map(a => (
@@ -648,9 +659,10 @@ export default function TimeEntryPageEnhanced() {
                                   newEntries[index].service_type = val;
                                   setTimeEntries(newEntries);
                                 }}
+                                disabled={!entry.activity}
                               >
                                 <SelectTrigger className="h-8">
-                                  <SelectValue placeholder="Prestation" />
+                                  <SelectValue placeholder={entry.activity ? "Prestation" : "Choisir activité d'abord"} />
                                 </SelectTrigger>
                                 <SelectContent>
                                   {SERVICE_TYPES.map(s => (
