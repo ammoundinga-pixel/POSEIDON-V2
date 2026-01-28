@@ -540,13 +540,13 @@ export default function ProjectManagementPage() {
                 <div className="flex flex-wrap gap-2">
                   {DISCIPLINES.map((discipline) => (
                     <Button
-                      key={discipline}
+                      key={discipline.value}
                       type="button"
-                      variant={formData.disciplines.includes(discipline) ? 'default' : 'outline'}
+                      variant={formData.disciplines.includes(discipline.value) ? 'default' : 'outline'}
                       size="sm"
-                      onClick={() => toggleDiscipline(discipline)}
+                      onClick={() => toggleDiscipline(discipline.value)}
                     >
-                      {discipline}
+                      {discipline.label}
                     </Button>
                   ))}
                 </div>
