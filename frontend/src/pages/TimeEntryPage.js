@@ -197,6 +197,22 @@ export default function TimeEntryPage() {
     }
   };
 
+  const [showSubmitConfirmation, setShowSubmitConfirmation] = useState(false);
+  const [entriesToSubmit, setEntriesToSubmit] = useState([]);
+
+  const prepareSubmit = () => {
+    // Get all saved entries (not new ones)
+    const savedEntries = timeEntries.filter(e => !e.isNew && e.entryIds && e.entryIds.length > 0);
+    
+    if (savedEntries.length === 0) {
+      toast.error('Aucune saisie à soumettre. Veuillez d\'abord enregistrer vos heures.');
+      return;
+    }
+    
+    setEntriesToSubmit(savedEntries);
+    setShowSubmitConfirmation(true);
+  };
+
   const submitEntries = async () => {
     try {
       // Refresh data first to get the latest entries
