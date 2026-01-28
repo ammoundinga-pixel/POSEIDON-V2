@@ -35,14 +35,16 @@ const getStatusConfig = (status, lastEditedBy = null) => {
       label: 'Brouillon',
       color: 'text-gray-500',
       bgColor: 'bg-gray-100',
-      variant: 'secondary'
+      variant: 'secondary',
+      locked: false
     },
     submitted: {
       icon: AlertCircle,
       label: 'En attente',
       color: 'text-yellow-600',
       bgColor: 'bg-yellow-100',
-      variant: 'default'
+      variant: 'default',
+      locked: false
     },
     validated: {
       icon: CheckCircle2,
@@ -57,12 +59,13 @@ const getStatusConfig = (status, lastEditedBy = null) => {
       label: 'Rejetée',
       color: 'text-red-600',
       bgColor: 'bg-red-100',
-      variant: 'destructive'
+      variant: 'destructive',
+      locked: false
     }
   };
   
-  // Si modifié par admin
-  if (lastEditedBy && status === 'validated') {
+  // Si modifié par admin, toujours verrouillé
+  if (lastEditedBy && (status === 'validated' || status === 'submitted')) {
     return {
       icon: Edit3,
       label: 'Modifiée par Admin',
@@ -73,7 +76,15 @@ const getStatusConfig = (status, lastEditedBy = null) => {
     };
   }
   
-  return configs[status] || configs.draft;
+  // Par défaut: draft et non verrouillé
+  return configs[status] || {
+    icon: Clock,
+    label: 'Brouillon',
+    color: 'text-gray-500',
+    bgColor: 'bg-gray-100',
+    variant: 'secondary',
+    locked: false
+  };
 };
 
 const StatusBadge = ({ status, lastEditedBy, size = 'default' }) => {
