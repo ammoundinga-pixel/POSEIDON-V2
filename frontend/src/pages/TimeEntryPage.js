@@ -459,6 +459,17 @@ export default function TimeEntryPageEnhanced() {
     return project ? project.name : projectId;
   };
 
+  // Get disciplines available for a specific project
+  const getProjectDisciplines = (projectId) => {
+    if (!projectId) return [];
+    const project = projects.find(p => p.id === projectId);
+    if (!project || !project.disciplines || project.disciplines.length === 0) {
+      // Fallback to all disciplines if project has none defined
+      return DISCIPLINES.map(d => d.value);
+    }
+    return project.disciplines;
+  };
+
   const getUserName = (userId) => {
     const user = users.find(u => u.id === userId);
     return user ? `${user.first_name} ${user.last_name}` : 'Inconnu';
