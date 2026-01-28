@@ -191,7 +191,8 @@ export default function TimeEntryPageEnhanced() {
       const weekEnd = new Date(weekStart);
       weekEnd.setDate(weekEnd.getDate() + 6);
 
-      const [entriesRes, projectsRes, usersRes] = await Promise.all([
+      // Fetch time entries and projects (required for all users)
+      const [entriesRes, projectsRes] = await Promise.all([
         axios.get('/time-entries', {
           params: {
             user_id: user.id,
@@ -199,15 +200,25 @@ export default function TimeEntryPageEnhanced() {
             end_date: weekEnd.toISOString().split('T')[0]
           }
         }),
-        axios.get('/projects'),
-        axios.get('/users')
+        axios.get('/projects')
       ]);
+
+      // Fetch users list only for admins/managers (for showing who edited entries)
+      // This is optional and won't block page loading if it fails
+      try {
+        if (user.role !== 'employee') {
+          const usersRes = await axios.get('/users');
+          setUsers(usersRes.data);
+        }
+      } catch (e) {
+        // Users list is not required for basic functionality
+        console.log('Users list not available (may not have permission)');
+      }
 
       // Show all non-archived projects (not just active)
       const availableProjects = projectsRes.data.filter(p => p.status !== 'archived');
       console.log('Available projects:', availableProjects); // Debug log
       setProjects(availableProjects);
-      setUsers(usersRes.data);
       
       // Group entries by project/discipline/activity
       const grouped = groupEntries(entriesRes.data);
