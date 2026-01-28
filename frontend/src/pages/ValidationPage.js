@@ -352,12 +352,12 @@ export default function ValidationPage() {
                 <div className="flex flex-wrap gap-4 items-end">
                   <div className="flex-1 min-w-[150px]">
                     <Label>Utilisateur</Label>
-                    <Select value={filters.user_id} onValueChange={(v) => setFilters({...filters, user_id: v})}>
+                    <Select value={filters.user_id || 'all'} onValueChange={(v) => setFilters({...filters, user_id: v === 'all' ? '' : v})}>
                       <SelectTrigger>
                         <SelectValue placeholder="Tous" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">Tous</SelectItem>
+                        <SelectItem value="all">Tous</SelectItem>
                         {users.map(u => (
                           <SelectItem key={u.id} value={u.id}>{u.first_name} {u.last_name}</SelectItem>
                         ))}
@@ -366,12 +366,12 @@ export default function ValidationPage() {
                   </div>
                   <div className="flex-1 min-w-[150px]">
                     <Label>Projet</Label>
-                    <Select value={filters.project_id} onValueChange={(v) => setFilters({...filters, project_id: v})}>
+                    <Select value={filters.project_id || 'all'} onValueChange={(v) => setFilters({...filters, project_id: v === 'all' ? '' : v})}>
                       <SelectTrigger>
                         <SelectValue placeholder="Tous" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">Tous</SelectItem>
+                        <SelectItem value="all">Tous</SelectItem>
                         {projects.map(p => (
                           <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                         ))}
@@ -380,12 +380,12 @@ export default function ValidationPage() {
                   </div>
                   <div className="flex-1 min-w-[150px]">
                     <Label>Statut</Label>
-                    <Select value={filters.status} onValueChange={(v) => setFilters({...filters, status: v})}>
+                    <Select value={filters.status || 'all'} onValueChange={(v) => setFilters({...filters, status: v === 'all' ? '' : v})}>
                       <SelectTrigger>
                         <SelectValue placeholder="Tous" />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="">Tous</SelectItem>
+                        <SelectItem value="all">Tous</SelectItem>
                         <SelectItem value="submitted">Soumis</SelectItem>
                         <SelectItem value="validated">Validé</SelectItem>
                         <SelectItem value="rejected">Rejeté</SelectItem>
