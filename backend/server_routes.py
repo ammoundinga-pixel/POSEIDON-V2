@@ -45,6 +45,61 @@ def add_project_routes(api_router, db, get_current_user):
             update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
             await db.projects.update_one({'id': project_id}, {'$set': update_data})
         return await db.projects.find_one({'id': project_id}, {'_id': 0})
+    
+    @api_router.put('/projects/{project_id}/archive')
+    async def archive_project(project_id: str, current_user: dict = Depends(get_current_user)):
+        if current_user['role'] not in ['super_admin', 'admin']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        project = await db.projects.find_one({'id': project_id})
+        if not project:
+            raise HTTPException(404, 'Project not found')
+        
+        await db.projects.update_one(
+            {'id': project_id},
+            {'$set': {
+                'status': 'archived',
+                'archived_at': datetime.now(timezone.utc).isoformat(),
+                'archived_by': current_user['id'],
+                'updated_at': datetime.now(timezone.utc).isoformat()
+            }}
+        )
+        return {'message': 'Project archived successfully'}
+    
+    @api_router.delete('/projects/{project_id}')
+    async def delete_project(project_id: str, force: bool = False, current_user: dict = Depends(get_current_user)):
+        if current_user['role'] not in ['super_admin', 'admin']:
+            raise HTTPException(403, 'Only admins can delete projects')
+        
+        project = await db.projects.find_one({'id': project_id})
+        if not project:
+            raise HTTPException(404, 'Project not found')
+        
+        # Check if project has time entries
+        time_entries_count = await db.time_entries.count_documents({'project_id': project_id})
+        
+        if time_entries_count > 0 and not force:
+            return {
+                'can_delete': False,
+                'has_time_entries': True,
+                'time_entries_count': time_entries_count,
+                'message': f'Ce projet contient {time_entries_count} saisie(s) de temps. Archivage recommandé.',
+                'actions': {
+                    'archive': f'/api/projects/{project_id}/archive',
+                    'force_delete': f'/api/projects/{project_id}?force=true'
+                }
+            }
+        
+        # Perform deletion
+        if force:
+            # Also delete associated time entries if force delete
+            await db.time_entries.delete_many({'project_id': project_id})
+        
+        await db.projects.delete_one({'id': project_id})
+        return {
+            'message': 'Project deleted successfully',
+            'deleted_time_entries': time_entries_count if force else 0
+        }
 
 def add_time_entry_routes(api_router, db, get_current_user):
     def normalize_date(date_str: str) -> str:
