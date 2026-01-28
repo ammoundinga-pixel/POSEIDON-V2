@@ -96,6 +96,34 @@ def add_time_entry_routes(api_router, db, get_current_user):
             date_obj = datetime.fromisoformat(date_str.replace('Z', '+00:00'))
         else:
             date_obj = date_str
+        
+        # Normalize date for duplicate check
+        normalized_date = date_obj.date().isoformat()
+        
+        # Check for duplicates (same user, project, discipline, activity, service_type, and date)
+        existing = await db.time_entries.find_one({
+            'user_id': current_user['id'],
+            'project_id': entry_data['project_id'],
+            'discipline': entry_data['discipline'],
+            'activity': entry_data['activity'],
+            'service_type': entry_data['service_type'],
+            'date': {'$regex': f'^{normalized_date}'}
+        })
+        
+        if existing:
+            # Update existing entry instead of creating duplicate
+            await db.time_entries.update_one(
+                {'id': existing['id']},
+                {'$set': {
+                    'hours': float(entry_data['hours']),
+                    'task_description': entry_data.get('task_description', ''),
+                    'day_type': entry_data.get('day_type', 'présentiel'),
+                    'updated_at': datetime.now(timezone.utc).isoformat()
+                }}
+            )
+            updated = await db.time_entries.find_one({'id': existing['id']}, {'_id': 0})
+            return updated
+        
         week_number = date_obj.isocalendar()[1]
         entry = {
             'id': str(uuid4()),
