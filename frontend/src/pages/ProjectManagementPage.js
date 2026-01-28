@@ -311,7 +311,7 @@ export default function ProjectManagementPage() {
                   <SelectContent>
                     <SelectItem value="all">Toutes les disciplines</SelectItem>
                     {DISCIPLINES.map(disc => (
-                      <SelectItem key={disc} value={disc}>{disc}</SelectItem>
+                      <SelectItem key={disc.value} value={disc.value}>{disc.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
