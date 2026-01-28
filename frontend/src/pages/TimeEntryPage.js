@@ -200,12 +200,30 @@ export default function TimeEntryPageEnhanced() {
         axios.get('/users')
       ]);
 
-      setProjects(projectsRes.data);
+      // Filter only active projects
+      const activeProjects = projectsRes.data.filter(p => p.status === 'active');
+      setProjects(activeProjects);
       setUsers(usersRes.data);
       
       // Group entries by project/discipline/activity
       const grouped = groupEntries(entriesRes.data);
       setTimeEntries(grouped);
+      
+      // If no entries exist, add one empty line to start
+      if (grouped.length === 0 && activeProjects.length > 0) {
+        setTimeEntries([{
+          project_id: '',
+          discipline: '',
+          activity: '',
+          service_type: '',
+          isNew: true,
+          hours: {},
+          entryIds: {},
+          statuses: {},
+          lastEditedBy: {},
+          rejectionReasons: {}
+        }]);
+      }
     } catch (error) {
       console.error('Failed to fetch data', error);
       toast.error('Erreur lors du chargement');
