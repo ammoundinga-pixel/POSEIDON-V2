@@ -1,6 +1,6 @@
 # Additional routes for projects, time entries, dashboard
-from fastapi import APIRouter, Depends, HTTPException
-from typing import Optional, List
+from fastapi import APIRouter, Depends, HTTPException, Body
+from typing import Optional, List, Dict, Any
 from datetime import datetime, timezone, timedelta
 
 def add_project_routes(api_router, db, get_current_user):
@@ -10,8 +10,7 @@ def add_project_routes(api_router, db, get_current_user):
         return projects
 
     @api_router.post('/projects')
-    async def create_project(project_data: 'ProjectCreate', current_user: dict = Depends(get_current_user)):
-        project_data = project_data.model_dump() if hasattr(project_data, 'model_dump') else project_data
+    async def create_project(project_data: Dict[str, Any] = Body(...), current_user: dict = Depends(get_current_user)):
         if current_user['role'] not in ['super_admin', 'admin', 'manager']:
             raise HTTPException(403, 'Not enough permissions')
         from uuid import uuid4
