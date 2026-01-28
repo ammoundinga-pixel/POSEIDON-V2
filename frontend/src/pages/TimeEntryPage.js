@@ -200,9 +200,10 @@ export default function TimeEntryPageEnhanced() {
         axios.get('/users')
       ]);
 
-      // Filter only active projects
-      const activeProjects = projectsRes.data.filter(p => p.status === 'active');
-      setProjects(activeProjects);
+      // Show all non-archived projects (not just active)
+      const availableProjects = projectsRes.data.filter(p => p.status !== 'archived');
+      console.log('Available projects:', availableProjects); // Debug log
+      setProjects(availableProjects);
       setUsers(usersRes.data);
       
       // Group entries by project/discipline/activity
@@ -210,7 +211,7 @@ export default function TimeEntryPageEnhanced() {
       setTimeEntries(grouped);
       
       // If no entries exist, add one empty line to start
-      if (grouped.length === 0 && activeProjects.length > 0) {
+      if (grouped.length === 0 && availableProjects.length > 0) {
         setTimeEntries([{
           project_id: '',
           discipline: '',
