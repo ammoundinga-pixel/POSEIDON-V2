@@ -146,6 +146,56 @@ def add_time_entry_routes(api_router, db, get_current_user):
         # Return without _id
         return {k: v for k, v in entry.items() if k != '_id'}
 
+    @api_router.put('/time-entries/{entry_id}')
+    async def update_time_entry(entry_id: str, entry_data: dict, current_user: dict = Depends(get_current_user)):
+        # Find the entry
+        entry = await db.time_entries.find_one({'id': entry_id, 'user_id': current_user['id']})
+        if not entry:
+            raise HTTPException(404, 'Entry not found')
+        
+        # Only allow editing draft entries
+        if entry['status'] != 'draft':
+            raise HTTPException(403, 'Cannot edit submitted entries')
+        
+        update_data = {}
+        if 'hours' in entry_data:
+            update_data['hours'] = float(entry_data['hours'])
+        if 'project_id' in entry_data:
+            update_data['project_id'] = entry_data['project_id']
+        if 'discipline' in entry_data:
+            update_data['discipline'] = entry_data['discipline']
+        if 'activity' in entry_data:
+            update_data['activity'] = entry_data['activity']
+        if 'service_type' in entry_data:
+            update_data['service_type'] = entry_data['service_type']
+        if 'task_description' in entry_data:
+            update_data['task_description'] = entry_data['task_description']
+        if 'day_type' in entry_data:
+            update_data['day_type'] = entry_data['day_type']
+        
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        
+        await db.time_entries.update_one({'id': entry_id}, {'$set': update_data})
+        updated = await db.time_entries.find_one({'id': entry_id}, {'_id': 0})
+        return updated
+
+    @api_router.delete('/time-entries/{entry_id}')
+    async def delete_time_entry(entry_id: str, current_user: dict = Depends(get_current_user)):
+        entry = await db.time_entries.find_one({'id': entry_id})
+        if not entry:
+            raise HTTPException(404, 'Entry not found')
+        
+        # Check permissions
+        if entry['user_id'] != current_user['id'] and current_user['role'] not in ['super_admin', 'admin', 'manager']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        # Only allow deleting draft entries for employees
+        if current_user['role'] == 'employee' and entry['status'] != 'draft':
+            raise HTTPException(403, 'Cannot delete submitted entries')
+        
+        await db.time_entries.delete_one({'id': entry_id})
+        return {'message': 'Entry deleted successfully'}
+
     @api_router.post('/time-entries/submit')
     async def submit_time_entries(entry_ids: List[str], current_user: dict = Depends(get_current_user)):
         result = await db.time_entries.update_many(
