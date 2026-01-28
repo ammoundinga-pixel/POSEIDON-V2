@@ -289,12 +289,12 @@ export default function ProjectManagementPage() {
               
               <div>
                 <Label>Client</Label>
-                <Select value={clientFilter} onValueChange={setClientFilter}>
+                <Select value={clientFilter || 'all'} onValueChange={(val) => setClientFilter(val === 'all' ? '' : val)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Tous les clients" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Tous les clients</SelectItem>
+                    <SelectItem value="all">Tous les clients</SelectItem>
                     {getUniqueClients().map(client => (
                       <SelectItem key={client} value={client}>{client}</SelectItem>
                     ))}
@@ -304,12 +304,12 @@ export default function ProjectManagementPage() {
 
               <div>
                 <Label>Discipline</Label>
-                <Select value={disciplineFilter} onValueChange={setDisciplineFilter}>
+                <Select value={disciplineFilter || 'all'} onValueChange={(val) => setDisciplineFilter(val === 'all' ? '' : val)}>
                   <SelectTrigger>
                     <SelectValue placeholder="Toutes les disciplines" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="">Toutes les disciplines</SelectItem>
+                    <SelectItem value="all">Toutes les disciplines</SelectItem>
                     {DISCIPLINES.map(disc => (
                       <SelectItem key={disc} value={disc}>{disc}</SelectItem>
                     ))}
