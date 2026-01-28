@@ -400,6 +400,12 @@ export default function TimeEntryPageEnhanced() {
   };
 
   const addNewLine = () => {
+    // Ensure projects are available
+    if (projects.length === 0) {
+      toast.error('Aucun projet disponible. Contactez votre administrateur.');
+      return;
+    }
+
     setTimeEntries([...timeEntries, {
       project_id: '',
       discipline: '',
