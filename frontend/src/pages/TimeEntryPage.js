@@ -584,7 +584,7 @@ export default function TimeEntryPageEnhanced() {
                                   <SelectValue placeholder="Projet" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                  {projects.filter(p => p.status !== 'archived').map(p => (
+                                  {projects.map(p => (
                                     <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>
                                   ))}
                                 </SelectContent>
