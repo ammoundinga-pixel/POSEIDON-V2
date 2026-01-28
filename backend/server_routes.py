@@ -668,3 +668,48 @@ def add_presence_routes(api_router, db, get_current_user):
         await db.presence.update_one({'id': presence_id}, {'$set': update_data})
         return await db.presence.find_one({'id': presence_id}, {'_id': 0})
 
+def add_team_routes(api_router, db, get_current_user):
+    """Routes for team/organization management"""
+    
+    @api_router.get('/teams')
+    async def get_teams(current_user: dict = Depends(get_current_user)):
+        teams = await db.teams.find({}, {'_id': 0}).to_list(1000)
+        return teams
+    
+    @api_router.post('/teams')
+    async def create_team(team_data: dict, current_user: dict = Depends(get_current_user)):
+        if current_user['role'] not in ['super_admin', 'admin']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        team = {
+            'id': str(__import__('uuid').uuid4()),
+            'name': team_data['name'],
+            'description': team_data.get('description', ''),
+            'manager_id': team_data.get('manager_id'),
+            'member_ids': team_data.get('member_ids', []),
+            'created_at': datetime.now(timezone.utc).isoformat(),
+            'updated_at': datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.teams.insert_one(team)
+        return {k: v for k, v in team.items() if k != '_id'}
+    
+    @api_router.put('/teams/{team_id}')
+    async def update_team(team_id: str, team_data: dict, current_user: dict = Depends(get_current_user)):
+        if current_user['role'] not in ['super_admin', 'admin']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        update_data = {k: v for k, v in team_data.items() if v is not None}
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        
+        await db.teams.update_one({'id': team_id}, {'$set': update_data})
+        return await db.teams.find_one({'id': team_id}, {'_id': 0})
+    
+    @api_router.delete('/teams/{team_id}')
+    async def delete_team(team_id: str, current_user: dict = Depends(get_current_user)):
+        if current_user['role'] not in ['super_admin', 'admin']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        await db.teams.delete_one({'id': team_id})
+        return {'message': 'Team deleted'}
+
