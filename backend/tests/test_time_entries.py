@@ -443,23 +443,29 @@ class TestSubmitFlow:
     def test_submit_draft_entry(self, employee_auth):
         """Employee can submit a draft entry"""
         headers = {"Authorization": f"Bearer {employee_auth['token']}"}
-        test_date = (datetime.now() - timedelta(days=70)).strftime("%Y-%m-%d")
+        # Use a unique date far in the past to avoid conflicts
+        import random
+        test_date = (datetime.now() - timedelta(days=100 + random.randint(1, 100))).strftime("%Y-%m-%d")
         
-        # Create entry
+        # Create entry with unique combination
         entry_data = {
-            "project_id": PROJECT_MONARQUE,
-            "discipline": "STR",
-            "activity": "Calcul",
-            "service_type": "Calcul / Ingénierie",
+            "project_id": PROJECT_PONTECELLI,  # Use different project
+            "discipline": "BIM",  # Use different discipline
+            "activity": "Dessin",  # Use different activity
+            "service_type": "BIM",
             "date": test_date,
             "hours": 4.0,
-            "task_description": "TEST_submit_draft",
+            "task_description": f"TEST_submit_draft_{random.randint(1000, 9999)}",
             "day_type": "présentiel"
         }
         
         create_response = requests.post(f"{BASE_URL}/api/time-entries", json=entry_data, headers=headers)
-        assert create_response.status_code == 200
+        assert create_response.status_code == 200, f"Failed to create entry: {create_response.text}"
         entry_id = create_response.json()["id"]
+        
+        # Verify it's in draft status
+        created_entry = create_response.json()
+        assert created_entry["status"] == "draft", f"Entry should be draft, got: {created_entry['status']}"
         
         # Submit
         submit_response = requests.post(
@@ -470,7 +476,7 @@ class TestSubmitFlow:
         assert submit_response.status_code == 200, f"Submit failed: {submit_response.text}"
         
         result = submit_response.json()
-        assert result["count"] >= 1
+        assert result["count"] >= 1, f"Expected at least 1 entry submitted, got: {result}"
         print(f"✓ Draft entry submitted successfully - count: {result['count']}")
 
 
