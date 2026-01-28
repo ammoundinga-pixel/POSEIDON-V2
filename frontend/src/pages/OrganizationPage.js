@@ -1,442 +1,528 @@
 import React, { useState, useEffect } from 'react';
 import { DashboardLayout } from '../components/layout/DashboardLayout';
 import axios from '../lib/axios';
+import { useAuth } from '../contexts/AuthContext';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
-import { Input } from '../components/ui/input';
-import { Label } from '../components/ui/label';
-import { Textarea } from '../components/ui/textarea';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '../components/ui/dialog';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Badge } from '../components/ui/badge';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '../components/ui/tabs';
 import { toast } from 'sonner';
-import { Network, Users, Plus, Edit, Trash2, UserPlus, ChevronRight } from 'lucide-react';
-import { useAuth } from '../contexts/AuthContext';
+import { 
+  Network, 
+  Users, 
+  User, 
+  Mail, 
+  Phone, 
+  Briefcase, 
+  Building,
+  ChevronRight,
+  AlertCircle,
+  Shield,
+  UserCheck
+} from 'lucide-react';
+
+const getRoleBadge = (role) => {
+  const configs = {
+    super_admin: { label: 'Super Admin', color: 'bg-purple-100 text-purple-700' },
+    admin: { label: 'Admin', color: 'bg-blue-100 text-blue-700' },
+    manager: { label: 'Manager', color: 'bg-green-100 text-green-700' },
+    employee: { label: 'Employé', color: 'bg-gray-100 text-gray-700' }
+  };
+  const config = configs[role] || configs.employee;
+  return (
+    <Badge className={config.color}>
+      {config.label}
+    </Badge>
+  );
+};
+
+const UserCard = ({ user, title, showContact = true }) => {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg flex items-center gap-2">
+          <User className="h-5 w-5" />
+          {title}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="flex items-center gap-4">
+          <div className="w-16 h-16 rounded-full bg-accent/20 flex items-center justify-center">
+            <User className="h-8 w-8 text-accent" />
+          </div>
+          <div className="flex-1">
+            <h3 className="text-xl font-semibold">
+              {user.first_name} {user.last_name}
+            </h3>
+            <div className="mt-1">
+              {getRoleBadge(user.role)}
+            </div>
+          </div>
+        </div>
+
+        {showContact && (
+          <div className="space-y-2 pt-4 border-t">
+            <div className="flex items-center gap-2 text-sm">
+              <Mail className="h-4 w-4 text-muted-foreground" />
+              <a href={`mailto:${user.email}`} className="text-accent hover:underline">
+                {user.email}
+              </a>
+            </div>
+            {user.phone && (
+              <div className="flex items-center gap-2 text-sm">
+                <Phone className="h-4 w-4 text-muted-foreground" />
+                <a href={`tel:${user.phone}`} className="text-accent hover:underline">
+                  {user.phone}
+                </a>
+              </div>
+            )}
+          </div>
+        )}
+
+        {showContact && (
+          <Button className="w-full" variant="outline" asChild>
+            <a href={`mailto:${user.email}`}>
+              <Mail className="mr-2 h-4 w-4" />
+              Contacter
+            </a>
+          </Button>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+const HierarchyChain = ({ currentUser, users }) => {
+  const buildChain = () => {
+    const chain = [currentUser];
+    let current = currentUser;
+
+    // Build upward chain
+    while (current.manager_id) {
+      const manager = users.find(u => u.id === current.manager_id);
+      if (manager && !chain.find(c => c.id === manager.id)) {
+        chain.push(manager);
+        current = manager;
+      } else {
+        break;
+      }
+    }
+
+    return chain;
+  };
+
+  const chain = buildChain();
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg flex items-center gap-2">
+          <Network className="h-5 w-5" />
+          Ma hiérarchie
+        </CardTitle>
+        <CardDescription>
+          Chaîne de management
+        </CardDescription>
+      </CardHeader>
+      <CardContent>
+        <div className="space-y-3">
+          {chain.map((person, index) => (
+            <div key={person.id}>
+              <div className="flex items-center gap-3 p-3 border rounded-lg">
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 rounded-full bg-accent/20 flex items-center justify-center">
+                    {index === 0 ? (
+                      <User className="h-6 w-6 text-accent" />
+                    ) : (
+                      <Shield className="h-6 w-6 text-accent" />
+                    )}
+                  </div>
+                </div>
+                <div className="flex-1">
+                  <p className="font-medium">
+                    {person.first_name} {person.last_name}
+                    {index === 0 && <span className="text-muted-foreground ml-2">(Vous)</span>}
+                  </p>
+                  <div className="flex items-center gap-2 mt-1">
+                    {getRoleBadge(person.role)}
+                    {index > 0 && (
+                      <Badge variant="outline" className="text-xs">
+                        N+{index}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              </div>
+              {index < chain.length - 1 && (
+                <div className="flex justify-center py-2">
+                  <ChevronRight className="h-4 w-4 text-muted-foreground rotate-90" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+const TeamCard = ({ team, users, isManager = false }) => {
+  const teamMembers = users.filter(u => team.member_ids?.includes(u.id));
+  const manager = users.find(u => u.id === team.manager_id);
+
+  return (
+    <Card>
+      <CardHeader>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Building className="h-5 w-5" />
+            {team.name}
+          </CardTitle>
+          {isManager && (
+            <Badge className="bg-green-100 text-green-700">
+              Vous gérez cette équipe
+            </Badge>
+          )}
+        </div>
+        {team.description && (
+          <CardDescription>{team.description}</CardDescription>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {/* Manager */}
+        {manager && (
+          <div>
+            <Label className="text-sm font-medium text-muted-foreground">Manager de l'équipe</Label>
+            <div className="mt-2 flex items-center gap-3 p-2 bg-secondary rounded-lg">
+              <UserCheck className="h-5 w-5 text-accent" />
+              <div>
+                <p className="font-medium">{manager.first_name} {manager.last_name}</p>
+                <p className="text-xs text-muted-foreground">{manager.email}</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Members */}
+        <div>
+          <Label className="text-sm font-medium text-muted-foreground">
+            Membres ({teamMembers.length})
+          </Label>
+          <div className="mt-2 space-y-1">
+            {teamMembers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Aucun membre</p>
+            ) : (
+              teamMembers.map(member => (
+                <div key={member.id} className="flex items-center gap-2 p-2 hover:bg-secondary rounded">
+                  <User className="h-4 w-4 text-muted-foreground" />
+                  <span className="text-sm">
+                    {member.first_name} {member.last_name}
+                  </span>
+                  <div className="ml-auto">
+                    {getRoleBadge(member.role)}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+const NoManagerAssigned = () => {
+  return (
+    <Card className="border-yellow-200 bg-yellow-50 dark:bg-yellow-900/20">
+      <CardContent className="pt-6">
+        <div className="flex items-start gap-4">
+          <AlertCircle className="h-8 w-8 text-yellow-600 flex-shrink-0" />
+          <div className="flex-1">
+            <h3 className="font-semibold text-yellow-900 dark:text-yellow-100">
+              Aucun manager assigné
+            </h3>
+            <p className="text-sm text-yellow-800 dark:text-yellow-200 mt-1">
+              Vous n'avez pas encore de manager direct assigné. Contactez votre administrateur pour être rattaché à une équipe et un manager.
+            </p>
+            <div className="mt-4">
+              <Button variant="outline" size="sm" className="border-yellow-600 text-yellow-700 hover:bg-yellow-100">
+                <Mail className="mr-2 h-4 w-4" />
+                Contacter l'administrateur
+              </Button>
+            </div>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
 
 export default function OrganizationPage() {
-  const { user, isSuperAdmin, isAdmin } = useAuth();
+  const { user, isAdmin, isSuperAdmin } = useAuth();
   const [users, setUsers] = useState([]);
   const [teams, setTeams] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [teamDialogOpen, setTeamDialogOpen] = useState(false);
-  const [editingTeam, setEditingTeam] = useState(null);
-  const [formData, setFormData] = useState({
-    name: '',
-    description: '',
-    manager_id: '',
-    member_ids: []
-  });
 
   useEffect(() => {
     fetchData();
   }, []);
 
   const fetchData = async () => {
+    setLoading(true);
     try {
       const [usersRes, teamsRes] = await Promise.all([
         axios.get('/users'),
-        axios.get('/teams')
+        axios.get('/teams').catch(() => ({ data: [] })) // Teams might not exist yet
       ]);
       setUsers(usersRes.data);
       setTeams(teamsRes.data);
     } catch (error) {
       console.error('Failed to fetch data', error);
-      toast.error('Erreur lors du chargement des données');
+      toast.error('Erreur lors du chargement');
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSubmitTeam = async (e) => {
-    e.preventDefault();
-    try {
-      if (editingTeam) {
-        await axios.put(`/teams/${editingTeam.id}`, formData);
-        toast.success('Équipe modifiée avec succès');
-      } else {
-        await axios.post('/teams', formData);
-        toast.success('Équipe créée avec succès');
-      }
-      setTeamDialogOpen(false);
-      resetForm();
-      fetchData();
-    } catch (error) {
-      console.error('Failed to save team', error);
-      toast.error('Erreur lors de l\'enregistrement');
+  // Find current user's manager
+  const getMyManager = () => {
+    // Direct manager
+    if (user.manager_id) {
+      return users.find(u => u.id === user.manager_id);
     }
-  };
-
-  const handleEditTeam = (team) => {
-    setEditingTeam(team);
-    setFormData({
-      name: team.name,
-      description: team.description || '',
-      manager_id: team.manager_id || '',
-      member_ids: team.member_ids || []
-    });
-    setTeamDialogOpen(true);
-  };
-
-  const handleDeleteTeam = async (teamId) => {
-    if (!window.confirm('Êtes-vous sûr de vouloir supprimer cette équipe ?')) return;
     
-    try {
-      await axios.delete(`/teams/${teamId}`);
-      toast.success('Équipe supprimée');
-      fetchData();
-    } catch (error) {
-      console.error('Failed to delete team', error);
-      toast.error('Erreur lors de la suppression');
+    // Manager from team
+    const myTeam = teams.find(t => t.member_ids?.includes(user.id));
+    if (myTeam?.manager_id) {
+      return users.find(u => u.id === myTeam.manager_id);
     }
+    
+    return null;
   };
 
-  const resetForm = () => {
-    setEditingTeam(null);
-    setFormData({
-      name: '',
-      description: '',
-      manager_id: '',
-      member_ids: []
-    });
+  // Find current user's team
+  const getMyTeam = () => {
+    return teams.find(t => t.member_ids?.includes(user.id));
   };
 
-  const toggleMember = (userId) => {
-    setFormData(prev => ({
-      ...prev,
-      member_ids: prev.member_ids.includes(userId)
-        ? prev.member_ids.filter(id => id !== userId)
-        : [...prev.member_ids, userId]
-    }));
+  // Check if user manages any team
+  const getTeamsIManage = () => {
+    return teams.filter(t => t.manager_id === user.id);
   };
 
-  const getUsersByRole = (role) => {
-    return users.filter(u => u.role === role);
-  };
-
-  const getManager = (managerId) => {
-    return users.find(u => u.id === managerId);
-  };
-
-  const getTeamMembers = (memberIds) => {
-    return users.filter(u => memberIds?.includes(u.id));
-  };
-
-  const getUserTeam = (userId) => {
-    return teams.find(t => t.member_ids?.includes(userId));
-  };
-
-  const getRoleBadgeColor = (role) => {
-    switch (role) {
-      case 'super_admin': return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200';
-      case 'admin': return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200';
-      case 'manager': return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200';
-      default: return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-200';
-    }
-  };
-
-  const getRoleLabel = (role) => {
-    switch (role) {
-      case 'super_admin': return 'Super Admin';
-      case 'admin': return 'Admin';
-      case 'manager': return 'Manager';
-      default: return 'Employé';
-    }
-  };
+  const myManager = getMyManager();
+  const myTeam = getMyTeam();
+  const teamsIManage = getTeamsIManage();
 
   if (loading) {
     return (
       <DashboardLayout>
         <div className="flex items-center justify-center h-64">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-accent"></div>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-accent"></div>
         </div>
       </DashboardLayout>
     );
   }
 
-  return (
-    <DashboardLayout>
-      <div data-testid="organization-page" className="space-y-6">
-        <div className="flex items-center justify-between">
+  // Admin/SuperAdmin View
+  if (isAdmin || isSuperAdmin) {
+    return (
+      <DashboardLayout>
+        <div className="space-y-6">
           <div>
             <h1 className="text-4xl font-heading font-bold tracking-tight mb-2">Organigramme</h1>
-            <p className="text-muted-foreground">Structure hiérarchique et équipes</p>
+            <p className="text-muted-foreground">
+              Structure organisationnelle et équipes
+            </p>
           </div>
-          {(isSuperAdmin || isAdmin) && (
-            <Dialog open={teamDialogOpen} onOpenChange={(open) => {
-              setTeamDialogOpen(open);
-              if (!open) resetForm();
-            }}>
-              <DialogTrigger asChild>
-                <Button data-testid="create-team-button">
-                  <Plus className="h-4 w-4 mr-2" />
-                  Nouvelle équipe
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
-                  <DialogTitle>{editingTeam ? 'Modifier l\'équipe' : 'Nouvelle équipe'}</DialogTitle>
-                  <DialogDescription>
-                    {editingTeam ? 'Modifiez les informations de l\'équipe' : 'Créez une nouvelle équipe'}
-                  </DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleSubmitTeam} className="space-y-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="name">Nom de l'équipe</Label>
-                    <Input
-                      id="name"
-                      value={formData.name}
-                      onChange={(e) => setFormData({...formData, name: e.target.value})}
-                      required
-                      data-testid="team-name-input"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                      id="description"
-                      value={formData.description}
-                      onChange={(e) => setFormData({...formData, description: e.target.value})}
-                      rows={3}
-                      data-testid="team-description-input"
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="manager">Manager</Label>
-                    <Select
-                      value={formData.manager_id}
-                      onValueChange={(value) => setFormData({...formData, manager_id: value})}
-                    >
-                      <SelectTrigger data-testid="team-manager-select">
-                        <SelectValue placeholder="Sélectionner un manager" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {getUsersByRole('manager').map(u => (
-                          <SelectItem key={u.id} value={u.id}>
-                            {u.first_name} {u.last_name}
-                          </SelectItem>
-                        ))}
-                        {getUsersByRole('admin').map(u => (
-                          <SelectItem key={u.id} value={u.id}>
-                            {u.first_name} {u.last_name} (Admin)
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label>Membres de l'équipe</Label>
-                    <div className="border rounded-lg p-4 max-h-64 overflow-y-auto space-y-2">
-                      {users.filter(u => u.role === 'employee' || u.role === 'manager').map(u => (
-                        <div key={u.id} className="flex items-center gap-2">
-                          <input
-                            type="checkbox"
-                            id={`member-${u.id}`}
-                            checked={formData.member_ids.includes(u.id)}
-                            onChange={() => toggleMember(u.id)}
-                            className="rounded"
-                          />
-                          <label htmlFor={`member-${u.id}`} className="flex-1 cursor-pointer">
-                            {u.first_name} {u.last_name}
-                            <span className="text-xs text-muted-foreground ml-2">({getRoleLabel(u.role)})</span>
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex gap-2 pt-4">
-                    <Button type="button" variant="outline" onClick={() => setTeamDialogOpen(false)} className="flex-1">
-                      Annuler
-                    </Button>
-                    <Button type="submit" className="flex-1" data-testid="save-team-button">
-                      {editingTeam ? 'Modifier' : 'Créer'}
-                    </Button>
-                  </div>
-                </form>
-              </DialogContent>
-            </Dialog>
-          )}
-        </div>
 
-        {/* Hierarchy Tree */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Network className="h-5 w-5" />
-              Hiérarchie de l'organisation
-            </CardTitle>
-            <CardDescription>Structure hiérarchique complète</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {/* Super Admins */}
-            <div className="space-y-2">
-              <div className="font-semibold text-sm uppercase tracking-wider text-muted-foreground">
-                Super Administrateurs
-              </div>
-              <div className="space-y-2 pl-4 border-l-2 border-purple-500">
-                {getUsersByRole('super_admin').map(u => (
-                  <div key={u.id} className="flex items-center gap-3 p-3 rounded-lg bg-purple-50 dark:bg-purple-950">
-                    <div className="h-10 w-10 rounded-full bg-gradient-to-br from-purple-500 to-purple-600 flex items-center justify-center text-white font-semibold">
-                      {u.first_name[0]}{u.last_name[0]}
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-medium">{u.first_name} {u.last_name}</div>
-                      <div className="text-xs text-muted-foreground">{u.email}</div>
-                    </div>
-                    <Badge className={getRoleBadgeColor(u.role)}>
-                      {getRoleLabel(u.role)}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </div>
+          <Tabs defaultValue="overview">
+            <TabsList>
+              <TabsTrigger value="overview">Vue d'ensemble</TabsTrigger>
+              <TabsTrigger value="teams">Équipes ({teams.length})</TabsTrigger>
+              <TabsTrigger value="hierarchy">Hiérarchie</TabsTrigger>
+            </TabsList>
 
-            {/* Admins */}
-            <div className="space-y-2">
-              <div className="font-semibold text-sm uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                <ChevronRight className="h-4 w-4" />
-                Administrateurs
-              </div>
-              <div className="space-y-2 pl-8 border-l-2 border-blue-500">
-                {getUsersByRole('admin').map(u => (
-                  <div key={u.id} className="flex items-center gap-3 p-3 rounded-lg bg-blue-50 dark:bg-blue-950">
-                    <div className="h-10 w-10 rounded-full bg-gradient-to-br from-blue-500 to-blue-600 flex items-center justify-center text-white font-semibold">
-                      {u.first_name[0]}{u.last_name[0]}
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-medium">{u.first_name} {u.last_name}</div>
-                      <div className="text-xs text-muted-foreground">{u.email}</div>
-                    </div>
-                    <Badge className={getRoleBadgeColor(u.role)}>
-                      {getRoleLabel(u.role)}
-                    </Badge>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <TabsContent value="overview" className="space-y-6 mt-6">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Utilisateurs</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-bold">{users.length}</div>
+                    <p className="text-sm text-muted-foreground mt-1">Total</p>
+                  </CardContent>
+                </Card>
 
-            {/* Managers */}
-            <div className="space-y-2">
-              <div className="font-semibold text-sm uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                <ChevronRight className="h-4 w-4" />
-                Managers
-              </div>
-              <div className="space-y-2 pl-12 border-l-2 border-green-500">
-                {getUsersByRole('manager').map(u => {
-                  const team = getUserTeam(u.id);
-                  return (
-                    <div key={u.id} className="flex items-center gap-3 p-3 rounded-lg bg-green-50 dark:bg-green-950">
-                      <div className="h-10 w-10 rounded-full bg-gradient-to-br from-green-500 to-green-600 flex items-center justify-center text-white font-semibold">
-                        {u.first_name[0]}{u.last_name[0]}
-                      </div>
-                      <div className="flex-1">
-                        <div className="font-medium">{u.first_name} {u.last_name}</div>
-                        <div className="text-xs text-muted-foreground">
-                          {u.email}
-                          {team && <span className="ml-2">• Équipe: {team.name}</span>}
-                        </div>
-                      </div>
-                      <Badge className={getRoleBadgeColor(u.role)}>
-                        {getRoleLabel(u.role)}
-                      </Badge>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Équipes</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-bold">{teams.length}</div>
+                    <p className="text-sm text-muted-foreground mt-1">Actives</p>
+                  </CardContent>
+                </Card>
 
-        {/* Teams */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {teams.map(team => {
-            const manager = getManager(team.manager_id);
-            const members = getTeamMembers(team.member_ids);
-            
-            return (
-              <Card key={team.id} className="hover:shadow-lg transition-shadow">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>Managers</CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="text-3xl font-bold">
+                      {users.filter(u => u.role === 'manager' || u.role === 'admin').length}
+                    </div>
+                    <p className="text-sm text-muted-foreground mt-1">Total</p>
+                  </CardContent>
+                </Card>
+              </div>
+
+              <Card>
                 <CardHeader>
-                  <div className="flex items-start justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-accent/10 rounded-lg">
-                        <Users className="h-5 w-5 text-accent" />
-                      </div>
-                      <div>
-                        <CardTitle className="text-lg">{team.name}</CardTitle>
-                        <CardDescription>{team.description}</CardDescription>
-                      </div>
-                    </div>
-                    {(isSuperAdmin || isAdmin) && (
-                      <div className="flex gap-1">
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => handleEditTeam(team)}
-                          data-testid={`edit-team-${team.id}`}
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-destructive hover:text-destructive"
-                          onClick={() => handleDeleteTeam(team.id)}
-                          data-testid={`delete-team-${team.id}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
+                  <CardTitle>Organisation par rôle</CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-4">
-                  {manager && (
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-2">Manager</p>
-                      <div className="flex items-center gap-2 p-2 rounded-lg bg-muted/50">
-                        <div className="h-8 w-8 rounded-full bg-gradient-to-br from-accent to-accent/80 flex items-center justify-center text-white text-sm font-semibold">
-                          {manager.first_name[0]}{manager.last_name[0]}
-                        </div>
-                        <div>
-                          <div className="text-sm font-medium">{manager.first_name} {manager.last_name}</div>
-                          <div className="text-xs text-muted-foreground">{manager.email}</div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-2">Membres ({members.length})</p>
-                    <div className="space-y-1">
-                      {members.map(member => (
-                        <div key={member.id} className="flex items-center gap-2 p-2 rounded-lg hover:bg-muted/50">
-                          <div className="h-6 w-6 rounded-full bg-gradient-to-br from-muted to-muted-foreground/20 flex items-center justify-center text-xs font-semibold">
-                            {member.first_name[0]}{member.last_name[0]}
+                <CardContent>
+                  <div className="space-y-4">
+                    {['super_admin', 'admin', 'manager', 'employee'].map(role => {
+                      const roleUsers = users.filter(u => u.role === role);
+                      return roleUsers.length > 0 && (
+                        <div key={role}>
+                          <div className="flex items-center justify-between mb-2">
+                            {getRoleBadge(role)}
+                            <span className="text-sm text-muted-foreground">{roleUsers.length} personne(s)</span>
                           </div>
-                          <div className="text-sm">{member.first_name} {member.last_name}</div>
+                          <div className="space-y-1">
+                            {roleUsers.map(u => (
+                              <div key={u.id} className="text-sm p-2 hover:bg-secondary rounded">
+                                {u.first_name} {u.last_name}
+                              </div>
+                            ))}
+                          </div>
                         </div>
-                      ))}
-                      {members.length === 0 && (
-                        <p className="text-sm text-muted-foreground italic">Aucun membre</p>
-                      )}
-                    </div>
+                      );
+                    })}
                   </div>
                 </CardContent>
               </Card>
-            );
-          })}
+            </TabsContent>
+
+            <TabsContent value="teams" className="space-y-6 mt-6">
+              {teams.length === 0 ? (
+                <Card>
+                  <CardContent className="py-12 text-center">
+                    <Building className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+                    <p className="text-muted-foreground">Aucune équipe créée</p>
+                    <Button className="mt-4">
+                      Créer une équipe
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {teams.map(team => (
+                    <TeamCard key={team.id} team={team} users={users} />
+                  ))}
+                </div>
+              )}
+            </TabsContent>
+
+            <TabsContent value="hierarchy" className="space-y-6 mt-6">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Hiérarchie complète</CardTitle>
+                  <CardDescription>
+                    Vue de toute la structure organisationnelle
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <div className="space-y-4">
+                    {users.filter(u => u.role === 'super_admin').map(admin => (
+                      <div key={admin.id} className="border rounded-lg p-4">
+                        <div className="flex items-center gap-3 mb-4">
+                          <Shield className="h-6 w-6 text-purple-600" />
+                          <div>
+                            <p className="font-semibold">{admin.first_name} {admin.last_name}</p>
+                            {getRoleBadge(admin.role)}
+                          </div>
+                        </div>
+                        
+                        {/* Show their direct reports */}
+                        {users.filter(u => u.manager_id === admin.id).length > 0 && (
+                          <div className="ml-8 mt-2 space-y-2 border-l-2 border-accent pl-4">
+                            {users.filter(u => u.manager_id === admin.id).map(report => (
+                              <div key={report.id} className="flex items-center gap-2">
+                                <ChevronRight className="h-4 w-4 text-muted-foreground" />
+                                <span className="text-sm">{report.first_name} {report.last_name}</span>
+                                {getRoleBadge(report.role)}
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </DashboardLayout>
+    );
+  }
+
+  // Employee View - "Mon Organisation"
+  return (
+    <DashboardLayout>
+      <div className="space-y-6">
+        <div>
+          <h1 className="text-4xl font-heading font-bold tracking-tight mb-2">Mon organisation</h1>
+          <p className="text-muted-foreground">
+            Votre manager, équipe et hiérarchie
+          </p>
         </div>
 
-        {teams.length === 0 && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* My Manager */}
+          {myManager ? (
+            <UserCard 
+              user={myManager} 
+              title="Mon manager direct"
+              showContact={true}
+            />
+          ) : (
+            <NoManagerAssigned />
+          )}
+
+          {/* My Hierarchy */}
+          <HierarchyChain currentUser={user} users={users} />
+        </div>
+
+        {/* My Team */}
+        {myTeam && (
+          <TeamCard team={myTeam} users={users} />
+        )}
+
+        {/* Teams I Manage (if manager) */}
+        {teamsIManage.length > 0 && (
+          <div className="space-y-4">
+            <h2 className="text-2xl font-semibold">Équipes que je gère</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {teamsIManage.map(team => (
+                <TeamCard key={team.id} team={team} users={users} isManager={true} />
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* No team assigned */}
+        {!myTeam && myManager && (
           <Card>
-            <CardContent className="flex flex-col items-center justify-center py-12">
-              <Users className="h-16 w-16 text-muted-foreground mb-4" />
-              <p className="text-lg font-medium">Aucune équipe</p>
-              <p className="text-sm text-muted-foreground mb-4">Créez votre première équipe pour commencer</p>
-              {(isSuperAdmin || isAdmin) && (
-                <Button onClick={() => setTeamDialogOpen(true)}>
-                  <Plus className="h-4 w-4 mr-2" />
-                  Créer une équipe
-                </Button>
-              )}
+            <CardContent className="py-8 text-center">
+              <Users className="mx-auto h-12 w-12 text-muted-foreground mb-4" />
+              <p className="text-muted-foreground">
+                Vous n'êtes pas encore assigné à une équipe spécifique
+              </p>
             </CardContent>
           </Card>
         )}
