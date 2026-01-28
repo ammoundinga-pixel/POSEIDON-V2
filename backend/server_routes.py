@@ -301,9 +301,15 @@ def add_time_entry_routes(api_router, db, get_current_user):
         if not entry:
             raise HTTPException(404, 'Entry not found')
         
-        # Only allow editing draft entries
-        if entry['status'] != 'draft':
-            raise HTTPException(403, 'Cannot edit submitted entries')
+        # Business rules: user can edit only if status is draft, submitted (en attente), or rejected
+        # User CANNOT edit if status is 'validated' or if last_edited_by is set (modified by admin)
+        editable_statuses = ['draft', 'submitted', 'rejected']
+        if entry['status'] not in editable_statuses:
+            raise HTTPException(403, 'Cette saisie est validée et ne peut plus être modifiée')
+        
+        # If admin modified it, user cannot overwrite
+        if entry.get('last_edited_by'):
+            raise HTTPException(403, 'Cette saisie a été modifiée par un admin et ne peut plus être modifiée')
         
         update_data = {}
         if 'hours' in entry_data:
@@ -337,9 +343,12 @@ def add_time_entry_routes(api_router, db, get_current_user):
         if entry['user_id'] != current_user['id'] and current_user['role'] not in ['super_admin', 'admin', 'manager']:
             raise HTTPException(403, 'Not enough permissions')
         
-        # Only allow deleting draft entries for employees
-        if current_user['role'] == 'employee' and entry['status'] != 'draft':
-            raise HTTPException(403, 'Cannot delete submitted entries')
+        # Employees can only delete entries that are NOT validated and NOT admin-modified
+        if current_user['role'] == 'employee':
+            if entry['status'] == 'validated':
+                raise HTTPException(403, 'Impossible de supprimer une saisie validée')
+            if entry.get('last_edited_by'):
+                raise HTTPException(403, 'Impossible de supprimer une saisie modifiée par un admin')
         
         await db.time_entries.delete_one({'id': entry_id})
         return {'message': 'Entry deleted successfully'}
