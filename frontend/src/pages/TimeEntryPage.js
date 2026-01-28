@@ -532,7 +532,21 @@ export default function TimeEntryPageEnhanced() {
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="overflow-x-auto">
+                {projects.length === 0 ? (
+                  <div className="py-12 text-center">
+                    <AlertCircle className="mx-auto h-12 w-12 text-yellow-500 mb-4" />
+                    <h3 className="text-lg font-semibold mb-2">Aucun projet disponible</h3>
+                    <p className="text-muted-foreground mb-4">
+                      Vous ne pouvez pas saisir vos heures car aucun projet actif n'est disponible.
+                    </p>
+                    <Button variant="outline" onClick={fetchData}>
+                      <Clock className="mr-2 h-4 w-4" />
+                      Recharger
+                    </Button>
+                  </div>
+                ) : (
+                  <>
+                    <div className="overflow-x-auto">
                   <table className="w-full border-collapse">
                     <thead>
                       <tr>
