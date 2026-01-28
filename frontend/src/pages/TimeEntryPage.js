@@ -746,6 +746,8 @@ export default function TimeEntryPageEnhanced() {
                     + Ajouter une ligne
                   </Button>
                 </div>
+                </>
+                )}
               </CardContent>
             </Card>
           </TabsContent>
