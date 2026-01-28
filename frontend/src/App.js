@@ -15,6 +15,7 @@ import AnalyticsPage from './pages/AnalyticsPage';
 import OrganizationPage from './pages/OrganizationPage';
 import ActivityPage from './pages/ActivityPage';
 import ProfilePage from './pages/ProfilePage';
+import PlanningPage from './pages/PlanningPage';
 import './App.css';
 
 function App() {
