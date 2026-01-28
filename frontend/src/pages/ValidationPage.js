@@ -117,9 +117,9 @@ export default function ValidationPage() {
 
   const handleValidate = async (entryIds) => {
     try {
-      await axios.post('/time-entries/submit', {
-        entry_ids: Array.isArray(entryIds) ? entryIds : [entryIds],
-        status: 'validated'
+      await axios.post('/time-entries/validate', {
+        time_entry_ids: Array.isArray(entryIds) ? entryIds : [entryIds],
+        action: 'validate'
       });
       
       toast.success(`${Array.isArray(entryIds) ? entryIds.length : 1} saisie(s) validée(s)`);
@@ -137,9 +137,9 @@ export default function ValidationPage() {
     }
 
     try {
-      await axios.post('/time-entries/submit', {
-        entry_ids: Array.isArray(entryIds) ? entryIds : [entryIds],
-        status: 'rejected',
+      await axios.post('/time-entries/validate', {
+        time_entry_ids: Array.isArray(entryIds) ? entryIds : [entryIds],
+        action: 'reject',
         rejection_reason: reason
       });
       
