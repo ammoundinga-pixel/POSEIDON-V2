@@ -505,3 +505,166 @@ def add_dashboard_routes(api_router, db, get_current_user):
                 st = e['service_type']
                 project_data[pid]['by_service_type'][st] = project_data[pid]['by_service_type'].get(st, 0) + e['hours']
         return list(project_data.values())
+
+def add_planning_routes(api_router, db, get_current_user):
+    """Routes for work assignments and planning"""
+    
+    @api_router.get('/planning/assignments')
+    async def get_assignments(
+        user_id: Optional[str] = None,
+        start_date: Optional[str] = None,
+        end_date: Optional[str] = None,
+        current_user: dict = Depends(get_current_user)
+    ):
+        query = {}
+        if user_id:
+            query['user_id'] = user_id
+        if start_date:
+            query['start_date'] = {'$gte': start_date}
+        if end_date:
+            if 'end_date' not in query:
+                query['end_date'] = {}
+            query['end_date']['$lte'] = end_date
+        
+        assignments = await db.assignments.find(query, {'_id': 0}).to_list(1000)
+        return assignments
+    
+    @api_router.post('/planning/assignments')
+    async def create_assignment(assignment_data: dict, current_user: dict = Depends(get_current_user)):
+        if current_user['role'] not in ['super_admin', 'admin', 'manager']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        assignment = {
+            'id': str(__import__('uuid').uuid4()),
+            'user_id': assignment_data['user_id'],
+            'project_id': assignment_data.get('project_id'),
+            'start_date': assignment_data['start_date'],
+            'end_date': assignment_data.get('end_date'),
+            'allocation_percentage': assignment_data.get('allocation_percentage', 100.0),
+            'assigned_by': current_user['id'],
+            'notes': assignment_data.get('notes', ''),
+            'created_at': datetime.now(timezone.utc).isoformat(),
+            'updated_at': datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.assignments.insert_one(assignment)
+        return {k: v for k, v in assignment.items() if k != '_id'}
+    
+    @api_router.put('/planning/assignments/{assignment_id}')
+    async def update_assignment(assignment_id: str, assignment_data: dict, current_user: dict = Depends(get_current_user)):
+        if current_user['role'] not in ['super_admin', 'admin', 'manager']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        update_data = {k: v for k, v in assignment_data.items() if v is not None}
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        
+        await db.assignments.update_one({'id': assignment_id}, {'$set': update_data})
+        return await db.assignments.find_one({'id': assignment_id}, {'_id': 0})
+    
+    @api_router.delete('/planning/assignments/{assignment_id}')
+    async def delete_assignment(assignment_id: str, current_user: dict = Depends(get_current_user)):
+        if current_user['role'] not in ['super_admin', 'admin', 'manager']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        await db.assignments.delete_one({'id': assignment_id})
+        return {'message': 'Assignment deleted'}
+
+def add_presence_routes(api_router, db, get_current_user):
+    """Routes for monthly presence tracking"""
+    
+    @api_router.get('/presence/month/{user_id}')
+    async def get_user_month_presence(
+        user_id: str,
+        year: int,
+        month: int,
+        current_user: dict = Depends(get_current_user)
+    ):
+        # Users can only see their own data unless admin
+        if user_id != current_user['id'] and current_user['role'] not in ['super_admin', 'admin', 'manager']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        start_date = f'{year}-{month:02d}-01'
+        if month == 12:
+            end_date = f'{year+1}-01-01'
+        else:
+            end_date = f'{year}-{month+1:02d}-01'
+        
+        presences = await db.presence.find({
+            'user_id': user_id,
+            'date': {'$gte': start_date, '$lt': end_date}
+        }, {'_id': 0}).to_list(1000)
+        
+        return presences
+    
+    @api_router.get('/presence/team/month')
+    async def get_team_month_presence(
+        year: int,
+        month: int,
+        current_user: dict = Depends(get_current_user)
+    ):
+        if current_user['role'] not in ['super_admin', 'admin', 'manager']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        start_date = f'{year}-{month:02d}-01'
+        if month == 12:
+            end_date = f'{year+1}-01-01'
+        else:
+            end_date = f'{year}-{month+1:02d}-01'
+        
+        presences = await db.presence.find({
+            'date': {'$gte': start_date, '$lt': end_date}
+        }, {'_id': 0}).to_list(10000)
+        
+        return presences
+    
+    @api_router.post('/presence')
+    async def create_presence(presence_data: dict, current_user: dict = Depends(get_current_user)):
+        # Check for duplicates
+        existing = await db.presence.find_one({
+            'user_id': current_user['id'],
+            'date': presence_data['date']
+        })
+        
+        if existing:
+            # Update instead
+            await db.presence.update_one(
+                {'id': existing['id']},
+                {'$set': {
+                    'status': presence_data['status'],
+                    'location': presence_data.get('location', ''),
+                    'notes': presence_data.get('notes', ''),
+                    'updated_at': datetime.now(timezone.utc).isoformat()
+                }}
+            )
+            return await db.presence.find_one({'id': existing['id']}, {'_id': 0})
+        
+        presence = {
+            'id': str(__import__('uuid').uuid4()),
+            'user_id': current_user['id'],
+            'date': presence_data['date'],
+            'status': presence_data['status'],  # télétravail, client, déplacement, absence, congé
+            'location': presence_data.get('location', ''),
+            'notes': presence_data.get('notes', ''),
+            'created_at': datetime.now(timezone.utc).isoformat(),
+            'updated_at': datetime.now(timezone.utc).isoformat()
+        }
+        
+        await db.presence.insert_one(presence)
+        return {k: v for k, v in presence.items() if k != '_id'}
+    
+    @api_router.put('/presence/{presence_id}')
+    async def update_presence(presence_id: str, presence_data: dict, current_user: dict = Depends(get_current_user)):
+        presence = await db.presence.find_one({'id': presence_id})
+        if not presence:
+            raise HTTPException(404, 'Presence not found')
+        
+        # Only owner or admin can edit
+        if presence['user_id'] != current_user['id'] and current_user['role'] not in ['super_admin', 'admin']:
+            raise HTTPException(403, 'Not enough permissions')
+        
+        update_data = {k: v for k, v in presence_data.items() if v is not None}
+        update_data['updated_at'] = datetime.now(timezone.utc).isoformat()
+        
+        await db.presence.update_one({'id': presence_id}, {'$set': update_data})
+        return await db.presence.find_one({'id': presence_id}, {'_id': 0})
+
